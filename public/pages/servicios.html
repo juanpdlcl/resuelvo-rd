@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Servicios - Resuelvo RD</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="../css/app.css">
+</head>
+<body class="min-h-screen flex flex-col explore-page">
+    <header id="navbar" role="banner" class="bg-white/80 backdrop-blur-md border-b border-gray-100 sticky top-0 z-50"></header>
+
+    <main role="main" class="flex-1 explore-page-main">
+        <section class="explore-hero-section">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6">
+                <div class="explore-hero-card">
+                    <div class="explore-hero-copy">
+                        <h1 class="explore-hero-title">Explorar servicios</h1>
+                        <p class="explore-hero-text">Busca opciones, compara servicios y coordina tu servicio sin salir de la plataforma.</p>
+                        <div class="explore-hero-highlights">
+                            <span class="explore-hero-chip">Calificaciones reales</span>
+                            <span class="explore-hero-chip">Reservas seguras</span>
+                            <span class="explore-hero-chip">Respuesta rápida</span>
+                        </div>
+                    </div>
+
+                    <div class="explore-search-bar">
+                        <i class="fa-solid fa-magnifying-glass explore-search-icon"></i>
+                        <input type="text" id="busqueda" aria-label="Buscar servicios" placeholder="Buscar servicios, categorías o necesidades..." class="explore-search-input">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="explore-results-section">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6">
+                <div class="quick-categories" id="filtros-cat"></div>
+
+                <div class="explore-results-meta">
+                    <div>
+                        <p class="explore-results-kicker">Catálogo disponible</p>
+                        <p class="text-sm text-slate-500" id="resultado-count"></p>
+                    </div>
+                </div>
+
+                <div class="explore-container">
+                    <aside class="filters-sidebar">
+                        <div class="filters-panel">
+                            <h3>Categorías</h3>
+                            <div class="filters-sidebar-options" id="filtros-sidebar"></div>
+                        </div>
+
+                        <div class="filters-panel">
+                            <h3>Tu proceso</h3>
+                            <div class="filters-sidebar-note">
+                                <p>1. Busca el servicio</p>
+                                <p>2. Contacta al experto</p>
+                                <p>3. Reserva y completa</p>
+                                <p>4. Califica la experiencia</p>
+                            </div>
+                        </div>
+                    </aside>
+
+                    <div class="explore-content">
+                        <div class="services-grid-marketplace grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6" id="servicios-grid"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer id="footer" role="contentinfo" class="bg-gray-900"></footer>
+
+    <script type="module">
+        import { initCommon } from '../js/common.js';
+        import { getServicios, getServicio, getCalificacionesServicio, crearChat } from '../js/api.js';
+        import { cardServicio, loader, toast, modal, estrellas, avatar, formatoPrecio, badgeDisponibilidad } from '../js/ui.js';
+        import { estaLogueado, getUsuario } from '../js/auth.js';
+
+        initCommon();
+
+        const categorias = [
+            { label: 'Todos', value: '', icon: 'fa-border-all' },
+            { label: 'Tecnología', value: 'Tecnolog\u00eda', icon: 'fa-laptop-code' },
+            { label: 'Hogar', value: 'Hogar', icon: 'fa-house' },
+            { label: 'Diseño', value: 'Dise\u00f1o', icon: 'fa-pen-ruler' },
+            { label: 'Fotografía', value: 'Fotograf\u00eda', icon: 'fa-camera-retro' },
+            { label: 'Marketing', value: 'Marketing', icon: 'fa-bullhorn' },
+            { label: 'Belleza', value: 'Belleza', icon: 'fa-wand-magic-sparkles' },
+            { label: 'Educación', value: 'Educaci\u00f3n', icon: 'fa-graduation-cap' }
+        ];
+
+        const filtrosCat = document.getElementById('filtros-cat');
+        const filtrosSidebar = document.getElementById('filtros-sidebar');
+        const grid = document.getElementById('servicios-grid');
+        const countEl = document.getElementById('resultado-count');
+        const busquedaInput = document.getElementById('busqueda');
+
+        let catActiva = '';
+        let serviciosCache = [];
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('categoria')) catActiva = params.get('categoria');
+        if (params.get('id')) {
+            setTimeout(() => abrirDetalle(Number(params.get('id'))), 500);
+        }
+
+        function renderFiltros() {
+            filtrosCat.innerHTML = categorias.map((categoria) => `
+                <button class="cat-pill quick-category-card quick-category-card--text ${categoria.value === catActiva ? 'active' : ''}" data-cat="${categoria.value}">
+                    <span>${categoria.label}</span>
+                </button>
+            `).join('');
+
+            filtrosSidebar.innerHTML = categorias.map((categoria) => `
+                <label class="filter-option ${categoria.value === catActiva ? 'active' : ''}">
+                    <input type="radio" name="categoria-sidebar" value="${categoria.value}" ${categoria.value === catActiva ? 'checked' : ''}>
+                    <span>${categoria.label}</span>
+                </label>
+            `).join('');
+        }
+
+        function sincronizarFiltros() {
+            filtrosCat.querySelectorAll('.quick-category-card').forEach((btn) => {
+                btn.classList.toggle('active', btn.dataset.cat === catActiva);
+            });
+
+            filtrosSidebar.querySelectorAll('input[name="categoria-sidebar"]').forEach((input) => {
+                const activo = input.value === catActiva;
+                input.checked = activo;
+                input.closest('.filter-option')?.classList.toggle('active', activo);
+            });
+        }
+
+        filtrosCat.addEventListener('click', (e) => {
+            const btn = e.target.closest('.quick-category-card');
+            if (!btn) return;
+
+            catActiva = btn.dataset.cat;
+            sincronizarFiltros();
+            cargarServicios();
+        });
+
+        filtrosSidebar.addEventListener('change', (e) => {
+            const input = e.target.closest('input[name="categoria-sidebar"]');
+            if (!input) return;
+
+            catActiva = input.value;
+            sincronizarFiltros();
+            cargarServicios();
+        });
+
+        let debounce;
+        busquedaInput.addEventListener('input', () => {
+            clearTimeout(debounce);
+            debounce = setTimeout(cargarServicios, 300);
+        });
+
+        async function cargarServicios() {
+            grid.innerHTML = loader();
+            const filtros = {};
+            if (catActiva) filtros.categoria = catActiva;
+
+            const busqueda = busquedaInput.value.trim();
+            if (busqueda) filtros.busqueda = busqueda;
+
+            try {
+                serviciosCache = await getServicios(filtros);
+                countEl.textContent = `${serviciosCache.length} servicio${serviciosCache.length !== 1 ? 's' : ''} encontrado${serviciosCache.length !== 1 ? 's' : ''}`;
+
+                if (!serviciosCache.length) {
+                    grid.innerHTML = `
+                        <div class="col-span-full text-center py-16 bg-white rounded-3xl border border-slate-200">
+                            <i class="fa-solid fa-magnifying-glass text-4xl text-slate-200 mb-4"></i>
+                            <p class="text-slate-500">No se encontraron servicios con esos criterios.</p>
+                        </div>`;
+                    return;
+                }
+
+                grid.innerHTML = serviciosCache.map((servicio) => cardServicio(servicio)).join('');
+                grid.querySelectorAll('.card-servicio').forEach((card) => {
+                    card.addEventListener('click', () => abrirDetalle(Number(card.dataset.id)));
+                });
+            } catch (err) {
+                grid.innerHTML = '<p class="text-sm text-red-400 col-span-full text-center py-8">Error al cargar servicios.</p>';
+            }
+        }
+
+        async function abrirDetalle(id) {
+            try {
+                const [servicio, calData] = await Promise.all([
+                    getServicio(id),
+                    getCalificacionesServicio(id)
+                ]);
+
+                const contenido = `
+                    <div class="space-y-5">
+                        <div class="flex items-start gap-3">
+                            ${avatar(servicio.experto_nombre, servicio.foto_perfil, 'w-12 h-12')}
+                            <div>
+                                <h4 class="font-semibold text-slate-900">${servicio.experto_nombre}</h4>
+                                ${servicio.experto_zona ? `<p class="text-xs text-slate-400"><i class="fa-solid fa-location-dot mr-1"></i>${servicio.experto_zona}</p>` : ''}
+                                ${badgeDisponibilidad(servicio.experto_disponibilidad || 'disponible')}
+                            </div>
+                        </div>
+
+                        <div>
+                            <span class="inline-flex text-xs font-medium text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">${servicio.categoria}</span>
+                            <h3 class="text-lg font-bold text-slate-900 mt-2">${servicio.titulo}</h3>
+                            <p class="text-sm text-slate-500 mt-1 leading-relaxed">${servicio.descripcion}</p>
+                        </div>
+
+                        ${servicio.multimedia && servicio.multimedia.length ? `
+                            <div>
+                                <h4 class="text-sm font-semibold text-slate-700 mb-2"><i class="fa-solid fa-images text-blue-500 mr-1"></i>Trabajos realizados</h4>
+                                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                    ${servicio.multimedia.map((m) => `
+                                        <img src="${m.ruta_archivo}" alt="Trabajo del servicio" class="w-full h-24 object-cover rounded-xl border border-slate-100 cursor-pointer hover:opacity-80" onclick="window.open('${m.ruta_archivo}', '_blank')">
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+
+                        <div class="flex items-center justify-between bg-slate-50 rounded-2xl px-4 py-3">
+                            <div>
+                                <p class="text-xs text-slate-400">Precio base</p>
+                                <p class="text-lg font-bold text-slate-900">${formatoPrecio(servicio.precio_base)}</p>
+                            </div>
+                            <div class="text-right">
+                                <div class="flex items-center gap-1">${estrellas(calData.promedio)} <span class="text-sm font-medium text-slate-700 ml-1">${calData.promedio}</span></div>
+                                <p class="text-xs text-slate-400">${calData.total} calificación${calData.total !== 1 ? 'es' : ''}</p>
+                            </div>
+                        </div>
+
+                        ${calData.calificaciones.length ? `
+                            <div>
+                                <h4 class="text-sm font-semibold text-slate-700 mb-3">Calificaciones recientes</h4>
+                                <div class="space-y-3 max-h-48 overflow-y-auto">
+                                    ${calData.calificaciones.slice(0, 5).map((c) => `
+                                        <div class="bg-slate-50 rounded-xl px-3 py-2.5">
+                                            <div class="flex items-center justify-between mb-1">
+                                                <span class="text-sm font-medium text-slate-700">${c.cliente_nombre}</span>
+                                                <div class="flex items-center gap-0.5 text-xs">${estrellas(c.puntuacion)}</div>
+                                            </div>
+                                            ${c.comentario ? `<p class="text-xs text-slate-500">${c.comentario}</p>` : ''}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+
+                const logueado = estaLogueado();
+                const usuario = getUsuario();
+                const esPropio = logueado && usuario.id === servicio.experto_id;
+
+                const footerHTML = logueado && !esPropio
+                    ? `<button id="btn-contactar" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm">
+                         <i class="fa-solid fa-comments mr-1"></i> Contactar experto
+                       </button>`
+                    : !logueado
+                    ? `<a href="./login.html" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm inline-block">Inicia sesión para contactar</a>`
+                    : '';
+
+                const m = modal(servicio.titulo, contenido, { footer: footerHTML });
+                const contactarBtn = m.overlay.querySelector('#btn-contactar');
+
+                if (contactarBtn) {
+                    contactarBtn.addEventListener('click', async () => {
+                        contactarBtn.disabled = true;
+                        contactarBtn.textContent = 'Abriendo chat...';
+
+                        try {
+                            const chat = await crearChat(servicio.id, usuario.id, servicio.experto_id);
+                            m.cerrar();
+                            window.location.href = `./chat.html?chat=${chat.id}&servicio=${servicio.id}&experto=${servicio.experto_id}`;
+                        } catch (err) {
+                            toast(err.error || 'Error al crear chat.', 'error');
+                            contactarBtn.disabled = false;
+                            contactarBtn.innerHTML = '<i class="fa-solid fa-comments mr-1"></i> Contactar experto';
+                        }
+                    });
+                }
+            } catch (err) {
+                toast('Error al cargar detalle del servicio.', 'error');
+            }
+        }
+
+        renderFiltros();
+        sincronizarFiltros();
+        cargarServicios();
+    </script>
+</body>
+</html>

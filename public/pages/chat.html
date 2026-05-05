@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mensajes - Resuelvo RD</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="../css/app.css">
+</head>
+<body class="min-h-screen flex flex-col">
+    <header id="navbar" role="banner" class="bg-white/80 backdrop-blur-md border-b border-gray-100 sticky top-0 z-50"></header>
+
+    <main role="main" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden" style="height: calc(100vh - 180px); min-height: 500px;">
+            <div class="flex h-full">
+
+                <div id="chat-sidebar" class="w-full sm:w-80 border-r border-gray-100 flex flex-col">
+                    <div class="px-4 py-4 border-b border-gray-50">
+                        <h2 class="font-bold text-gray-900">Mensajes</h2>
+                    </div>
+                    <div id="chat-list" class="flex-1 overflow-y-auto"></div>
+                </div>
+
+                <div id="chat-area" class="hidden sm:flex flex-1 flex-col">
+
+                    <div id="chat-placeholder" class="flex-1 flex items-center justify-center">
+                        <div class="text-center">
+                            <i class="fa-solid fa-comments text-5xl text-gray-200 mb-4"></i>
+                            <p class="text-gray-400">Selecciona una conversación</p>
+                        </div>
+                    </div>
+
+                    <div id="chat-header" class="hidden px-5 py-3 border-b border-gray-100 flex items-center gap-3">
+                        <button id="chat-back" aria-label="Volver a la lista de chats" class="sm:hidden text-gray-400 hover:text-gray-600 mr-1">
+                            <i class="fa-solid fa-arrow-left"></i>
+                        </button>
+                        <div id="chat-header-avatar"></div>
+                        <div>
+                            <p id="chat-header-name" class="font-semibold text-gray-900 text-sm"></p>
+                            <p id="chat-header-service" class="text-xs text-gray-400"></p>
+                        </div>
+                    </div>
+
+                    <div id="chat-messages" class="hidden flex-1 overflow-y-auto p-5 space-y-3"></div>
+
+                    <div id="chat-actions" class="hidden px-4 py-2 border-t border-gray-100 bg-gray-50"></div>
+
+                    <div id="chat-input-area" class="hidden px-4 py-3 border-t border-gray-100">
+                        <form id="msg-form" class="flex items-center gap-2">
+                            <input type="text" id="msg-input" aria-label="Escribe un mensaje" placeholder="Escribe un mensaje..."
+                                class="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-sm" autocomplete="off">
+                            <button type="button" id="btn-reserva" aria-label="Proponer reserva" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white h-10 px-3 rounded-xl flex items-center justify-center" title="Proponer reserva">
+                                <i class="fa-solid fa-calendar-check text-sm"></i>
+                            </button>
+                            <button type="submit" aria-label="Enviar mensaje" class="bg-blue-600 hover:bg-blue-700 text-white w-10 h-10 rounded-xl flex items-center justify-center">
+                                <i class="fa-solid fa-paper-plane text-sm"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer id="footer" role="contentinfo" class="bg-gray-900"></footer>
+
+    <script type="module">
+        import { initCommon } from '../js/common.js';
+        import { getChats, getMensajes, enviarMensaje, crearChat, getReservasChat, actualizarReserva, calificar, crearReserva } from '../js/api.js';
+        import { avatar, fechaRelativa, loader, toast, modal, estrellas, formatoPrecio } from '../js/ui.js';
+        import { requiereAuth, getUsuario } from '../js/auth.js';
+
+        initCommon();
+        if (!requiereAuth()) throw new Error('redirect');
+
+        const usuario = getUsuario();
+        const chatList = document.getElementById('chat-list');
+        const chatArea = document.getElementById('chat-area');
+        const chatPlaceholder = document.getElementById('chat-placeholder');
+        const chatHeader = document.getElementById('chat-header');
+        const chatMessages = document.getElementById('chat-messages');
+        const chatInputArea = document.getElementById('chat-input-area');
+        const chatSidebar = document.getElementById('chat-sidebar');
+        const msgForm = document.getElementById('msg-form');
+        const msgInput = document.getElementById('msg-input');
+
+        let chatActivo = null;
+        let chatActivoData = null;
+        let pollInterval = null;
+        const chatActions = document.getElementById('chat-actions');
+
+        async function cargarChats() {
+            chatList.innerHTML = loader();
+            try {
+                const chats = await getChats();
+                if (!chats.length) {
+                    chatList.innerHTML = `
+                        <div class="text-center py-12 px-4">
+                            <i class="fa-solid fa-inbox text-3xl text-gray-200 mb-3"></i>
+                            <p class="text-sm text-gray-400">No tienes conversaciones.</p>
+                            <a href="./servicios.html" class="text-sm text-blue-600 hover:underline mt-2 inline-block">Explora servicios</a>
+                        </div>`;
+                    return [];
+                }
+
+                chatList.innerHTML = chats.map(c => `
+                    <div class="chat-item flex items-center gap-3 px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-50 ${chatActivo === c.id ? 'bg-blue-50' : ''}" data-id="${c.id}" data-name="${c.nombre_contacto}" data-service="${c.servicio_titulo}" data-foto="${c.foto_perfil || ''}" data-servicio-id="${c.servicio_id}" data-experto-id="${c.experto_id}" data-cliente-id="${c.cliente_id}">
+                        ${avatar(c.nombre_contacto, c.foto_perfil, 'w-10 h-10')}
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm font-medium text-gray-900 truncate">${c.nombre_contacto}</span>
+                                <span class="text-[11px] text-gray-300">${fechaRelativa(c.fecha_actualizacion)}</span>
+                            </div>
+                            <p class="text-xs text-gray-400 truncate">${c.ultimo_mensaje || ''}</p>
+                            <p class="text-[11px] text-blue-500 truncate">${c.servicio_titulo}</p>
+                        </div>
+                    </div>
+                `).join('');
+
+                chatList.querySelectorAll('.chat-item').forEach(item => {
+                    item.addEventListener('click', () => seleccionarChat(item));
+                });
+
+                return chats;
+            } catch (err) {
+                console.error('[CHAT] Error cargando chats:', err);
+                chatList.innerHTML = `
+                    <div class="text-center py-12 px-4">
+                        <i class="fa-solid fa-circle-exclamation text-3xl text-red-300 mb-3"></i>
+                        <p class="text-sm text-red-400">Error al cargar conversaciones.</p>
+                        <p class="text-xs text-gray-400 mt-1">${err.error || err.message || 'Intenta recargar la página.'}</p>
+                    </div>`;
+                return [];
+            }
+        }
+
+        async function seleccionarChat(item) {
+            const id = Number(item.dataset.id);
+            chatActivo = id;
+            chatActivoData = {
+                servicioId: Number(item.dataset.servicioId),
+                expertoId: Number(item.dataset.expertoId),
+                clienteId: Number(item.dataset.clienteId),
+            };
+
+            chatSidebar.classList.add('hidden', 'sm:flex');
+            chatArea.classList.remove('hidden');
+            chatArea.classList.add('flex');
+
+            chatList.querySelectorAll('.chat-item').forEach(i => i.classList.remove('bg-blue-50'));
+            item.classList.add('bg-blue-50');
+
+            chatPlaceholder.classList.add('hidden');
+            chatHeader.classList.remove('hidden');
+            chatHeader.classList.add('flex');
+            chatMessages.classList.remove('hidden');
+            chatInputArea.classList.remove('hidden');
+
+            document.getElementById('chat-header-avatar').innerHTML = avatar(item.dataset.name, item.dataset.foto, 'w-9 h-9');
+            document.getElementById('chat-header-name').textContent = item.dataset.name;
+            document.getElementById('chat-header-service').textContent = item.dataset.service;
+
+            await cargarMensajes(id);
+            await cargarAccionesChat(id);
+            msgInput.focus();
+
+            if (pollInterval) clearInterval(pollInterval);
+            pollInterval = setInterval(async () => {
+                cargarMensajes(id, true);
+                cargarAccionesChat(id);
+
+                try {
+                    const chats = await getChats();
+                    const items = chatList.querySelectorAll('.chat-item');
+                    chats.forEach(c => {
+                        const item = chatList.querySelector(`.chat-item[data-id="${c.id}"]`);
+                        if (item) {
+                            const msgEl = item.querySelector('.text-gray-400.truncate');
+                            const timeEl = item.querySelector('.text-gray-300');
+                            if (msgEl) msgEl.textContent = c.ultimo_mensaje || '';
+                            if (timeEl) timeEl.textContent = fechaRelativa(c.fecha_actualizacion);
+                        }
+                    });
+                } catch (_) {}
+            }, 4000);
+        }
+
+        const btnReserva = document.getElementById('btn-reserva');
+
+        async function cargarAccionesChat(chatId) {
+            chatActions.classList.add('hidden');
+            chatActions.innerHTML = '';
+            btnReserva.classList.add('hidden');
+
+            try {
+                const reservas = await getReservasChat(chatId);
+
+                const esClienteEnChat = usuario.id === chatActivoData.clienteId;
+
+                if (!reservas.length) {
+                    if (esClienteEnChat) btnReserva.classList.remove('hidden');
+                    return;
+                }
+
+                const pendiente = reservas.find(r => r.estado === 'pendiente');
+                const aceptada = reservas.find(r => r.estado === 'aceptada');
+                const completada = reservas.find(r => r.estado === 'completada');
+
+                if (pendiente && !aceptada && !completada) {
+                    chatActions.classList.remove('hidden');
+                    if (esClienteEnChat) {
+                        chatActions.innerHTML = `
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-amber-600"><i class="fa-solid fa-clock mr-1"></i>Reserva pendiente de aceptación por el experto (${formatoPrecio(pendiente.monto_acordado)})</span>
+                            </div>`;
+                    } else {
+
+                        chatActions.innerHTML = `
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-gray-600"><i class="fa-solid fa-bell mr-1"></i>Reserva propuesta: ${formatoPrecio(pendiente.monto_acordado)}${pendiente.notas ? ' - ' + pendiente.notas : ''}</span>
+                                <div class="flex gap-2 ml-2">
+                                    <button id="btn-aceptar-res" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium px-3 py-1.5 rounded-lg whitespace-nowrap">
+                                        <i class="fa-solid fa-check mr-1"></i>Aceptar
+                                    </button>
+                                    <button id="btn-rechazar-res" class="bg-red-500 hover:bg-red-600 text-white text-xs font-medium px-3 py-1.5 rounded-lg whitespace-nowrap">
+                                        <i class="fa-solid fa-xmark mr-1"></i>Rechazar
+                                    </button>
+                                </div>
+                            </div>`;
+                        document.getElementById('btn-aceptar-res').addEventListener('click', async () => {
+                            try {
+                                await actualizarReserva(pendiente.id, 'aceptada');
+                                toast('Reserva aceptada.', 'success');
+                                await cargarAccionesChat(chatId);
+                            } catch (err) { toast(err.error || 'Error.', 'error'); }
+                        });
+                        document.getElementById('btn-rechazar-res').addEventListener('click', async () => {
+                            try {
+                                await actualizarReserva(pendiente.id, 'cancelada');
+                                toast('Reserva rechazada.', 'info');
+                                await cargarAccionesChat(chatId);
+                            } catch (err) { toast(err.error || 'Error.', 'error'); }
+                        });
+                    }
+                } else if (aceptada) {
+                    chatActions.classList.remove('hidden');
+                    if (esClienteEnChat) {
+                        chatActions.innerHTML = `
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-gray-500"><i class="fa-solid fa-circle-info mr-1"></i>Reserva aceptada - Cuando el trabajo termine, márcalo como completado.</span>
+                                <button id="btn-completar" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium px-4 py-2 rounded-lg whitespace-nowrap ml-2">
+                                    <i class="fa-solid fa-check mr-1"></i> Marcar completado
+                                </button>
+                            </div>`;
+                        document.getElementById('btn-completar').addEventListener('click', async () => {
+                            try {
+                                await actualizarReserva(aceptada.id, 'completada');
+                                toast('Reserva marcada como completada.', 'success');
+                                await cargarAccionesChat(chatId);
+                            } catch (err) { toast(err.error || 'Error al completar.', 'error'); }
+                        });
+                    } else {
+                        chatActions.innerHTML = `
+                            <div class="flex items-center">
+                                <span class="text-xs text-emerald-600"><i class="fa-solid fa-circle-check mr-1"></i>Reserva aceptada (${formatoPrecio(aceptada.monto_acordado)}) - El cliente marcará como completado al finalizar.</span>
+                            </div>`;
+                    }
+                } else if (completada) {
+                    chatActions.classList.remove('hidden');
+                    if (esClienteEnChat) {
+                        if (completada.ya_calificado) {
+                            chatActions.innerHTML = `
+                                <div class="flex items-center">
+                                    <span class="text-xs text-emerald-600"><i class="fa-solid fa-circle-check mr-1"></i>Servicio completado y calificado</span>
+                                </div>`;
+                        } else {
+                            chatActions.innerHTML = `
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs text-emerald-600"><i class="fa-solid fa-circle-check mr-1"></i>Servicio completado</span>
+                                    <button id="btn-calificar" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium px-4 py-2 rounded-lg whitespace-nowrap ml-2">
+                                        <i class="fa-solid fa-star mr-1"></i> Calificar servicio
+                                    </button>
+                                </div>`;
+                            document.getElementById('btn-calificar').addEventListener('click', () => {
+                                abrirModalCalificar(completada);
+                            });
+                        }
+                    } else {
+                        chatActions.innerHTML = `
+                            <div class="flex items-center">
+                                <span class="text-xs text-emerald-600"><i class="fa-solid fa-circle-check mr-1"></i>Servicio completado${completada.ya_calificado ? ' y calificado' : ''}</span>
+                            </div>`;
+                    }
+                } else {
+
+                    if (esClienteEnChat) btnReserva.classList.remove('hidden');
+                }
+            } catch (err) {
+                console.error('[CHAT] Error cargando acciones:', err);
+            }
+        }
+
+        function abrirModalReserva() {
+            if (!chatActivo || !chatActivoData) return;
+            const contenido = `
+                <form id="form-reserva" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Fecha tentativa</label>
+                        <input type="datetime-local" name="fecha_tentativa" required class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Monto acordado (RD$)</label>
+                        <input type="number" name="monto_acordado" required min="0" placeholder="1500" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Notas (opcional)</label>
+                        <textarea name="notas" rows="2" placeholder="Detalles del trabajo..." class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm resize-none"></textarea>
+                    </div>
+                </form>`;
+
+            const m = modal('Proponer reserva', contenido, {
+                footer: '<button id="btn-enviar-reserva" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm">Enviar propuesta</button>'
+            });
+
+            m.overlay.querySelector('#btn-enviar-reserva').addEventListener('click', async () => {
+                const form = m.overlay.querySelector('#form-reserva');
+                const fd = new FormData(form);
+                const fecha = fd.get('fecha_tentativa');
+                const monto = fd.get('monto_acordado');
+
+                if (!fecha || !monto) {
+                    toast('Completa fecha y monto.', 'warning');
+                    return;
+                }
+
+                try {
+                    await crearReserva({
+                        chat_id: chatActivo,
+                        servicio_id: chatActivoData.servicioId,
+                        experto_id: chatActivoData.expertoId,
+                        fecha_tentativa: fecha,
+                        monto_acordado: Number(monto),
+                        notas: fd.get('notas') || ''
+                    });
+                    toast('Reserva propuesta enviada.', 'success');
+                    m.cerrar();
+                    await cargarAccionesChat(chatActivo);
+                } catch (err) {
+                    toast(err.error || 'Error al crear reserva.', 'error');
+                }
+            });
+        }
+
+        btnReserva.addEventListener('click', abrirModalReserva);
+
+        function abrirModalCalificar(reserva) {
+            const contenido = `
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Puntuacion</label>
+                        <div id="rating-stars" class="flex gap-2">
+                            ${[1,2,3,4,5].map(i => `
+                                <button type="button" class="star-btn text-3xl text-gray-300 hover:text-amber-400" data-val="${i}">
+                                    <i class="fa-solid fa-star"></i>
+                                </button>
+                            `).join('')}
+                        </div>
+                        <input type="hidden" id="rating-value" value="0">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Comentario (opcional)</label>
+                        <textarea id="rating-comment" rows="3" placeholder="Describe tu experiencia..." class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm resize-none"></textarea>
+                    </div>
+                </div>`;
+
+            const m = modal('Calificar servicio', contenido, {
+                footer: '<button id="btn-enviar-cal" class="btn-green font-semibold px-5 py-2.5 rounded-xl text-sm">Enviar calificación</button>'
+            });
+
+            let selectedRating = 0;
+            m.overlay.querySelectorAll('.star-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectedRating = Number(btn.dataset.val);
+                    m.overlay.querySelector('#rating-value').value = selectedRating;
+                    m.overlay.querySelectorAll('.star-btn').forEach((s, idx) => {
+                        s.classList.toggle('text-amber-400', idx < selectedRating);
+                        s.classList.toggle('text-gray-300', idx >= selectedRating);
+                    });
+                });
+            });
+
+            m.overlay.querySelector('#btn-enviar-cal').addEventListener('click', async () => {
+                if (!selectedRating) { toast('Selecciona una puntuación.', 'warning'); return; }
+                try {
+                    await calificar({
+                        servicio_id: reserva.servicio_id,
+                        experto_id: reserva.experto_id,
+                        puntuacion: selectedRating,
+                        comentario: m.overlay.querySelector('#rating-comment').value.trim()
+                    });
+                    toast('Calificación enviada. Gracias!', 'success');
+                    m.cerrar();
+                    chatActions.classList.add('hidden');
+                    chatActions.innerHTML = '<div class="text-center"><span class="text-xs text-emerald-600"><i class="fa-solid fa-circle-check mr-1"></i>Servicio calificado</span></div>';
+                    chatActions.classList.remove('hidden');
+                } catch (err) {
+                    toast(err.error || 'Error al calificar.', 'error');
+                }
+            });
+        }
+
+        async function cargarMensajes(chatId, silencioso = false) {
+            if (!silencioso) chatMessages.innerHTML = loader();
+            try {
+                const mensajes = await getMensajes(chatId);
+                const wasAtBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 50;
+
+                chatMessages.innerHTML = mensajes.length ? mensajes.map(m => {
+                    const esMio = m.remitente_id === usuario.id;
+                    return `
+                        <div class="flex ${esMio ? 'justify-end' : 'justify-start'}">
+                            <div class="${esMio ? 'chat-bubble-mine' : 'chat-bubble-other'} px-4 py-2.5 max-w-[75%]">
+                                <p class="text-sm">${m.mensaje}</p>
+                                <p class="text-[10px] ${esMio ? 'text-blue-200' : 'text-gray-400'} mt-1 text-right">${fechaRelativa(m.fecha_envio)}</p>
+                            </div>
+                        </div>`;
+                }).join('') : `
+                    <div class="text-center py-8">
+                        <p class="text-sm text-gray-400">Envía el primer mensaje para iniciar la conversación.</p>
+                    </div>`;
+
+                if (!silencioso || wasAtBottom) {
+                    chatMessages.scrollTop = chatMessages.scrollHeight;
+                }
+            } catch (err) {
+                console.error('[CHAT] Error cargando mensajes:', err);
+                if (!silencioso) chatMessages.innerHTML = '<p class="text-sm text-red-400 text-center py-4">Error al cargar mensajes.</p>';
+            }
+        }
+
+        msgForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const texto = msgInput.value.trim();
+            if (!texto || !chatActivo) return;
+
+            msgInput.value = '';
+            try {
+                await enviarMensaje(chatActivo, texto);
+                await cargarMensajes(chatActivo);
+            } catch (err) {
+                toast(err.error || 'Error al enviar mensaje.', 'error');
+            }
+        });
+
+        document.getElementById('chat-back').addEventListener('click', () => {
+            chatSidebar.classList.remove('hidden', 'sm:flex');
+            chatSidebar.classList.add('flex');
+            chatArea.classList.add('hidden');
+            chatArea.classList.remove('flex');
+            if (pollInterval) clearInterval(pollInterval);
+        });
+
+        try {
+            const params = new URLSearchParams(window.location.search);
+            const chatParam = params.get('chat');
+            const servicioParam = params.get('servicio');
+            const expertoParam = params.get('experto');
+
+            if (servicioParam && expertoParam && Number(expertoParam) !== usuario.id) {
+                try {
+                    const chatCreado = await crearChat(Number(servicioParam), usuario.id, Number(expertoParam));
+
+                    if (!chatParam) {
+                        window.location.replace(`./chat.html?chat=${chatCreado.id}`);
+                        throw new Error('redirecting');
+                    }
+                } catch (err) {
+                    if (err.message === 'redirecting') throw err;
+                    console.error('[CHAT] Error creando chat:', err);
+                }
+            }
+
+            const chats = await cargarChats();
+
+            if (chatParam && chats.length) {
+                const item = chatList.querySelector(`.chat-item[data-id="${chatParam}"]`);
+                if (item) {
+                    await seleccionarChat(item);
+                } else {
+                    console.warn('[CHAT] Chat ID', chatParam, 'no encontrado en la lista.');
+
+                    const primerChat = chatList.querySelector('.chat-item');
+                    if (primerChat) await seleccionarChat(primerChat);
+                }
+            } else if (chats.length) {
+
+                const primerChat = chatList.querySelector('.chat-item');
+                if (primerChat && window.innerWidth >= 640) await seleccionarChat(primerChat);
+            }
+        } catch (err) {
+            if (err.message !== 'redirecting') {
+                console.error('[CHAT] Error en inicialización:', err);
+            }
+        }
+    </script>
+</body>
+</html>

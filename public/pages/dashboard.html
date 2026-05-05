@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi Panel - Resuelvo RD</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="../css/app.css">
+</head>
+<body class="min-h-screen flex flex-col">
+    <header id="navbar" role="banner" class="bg-white/80 backdrop-blur-md border-b border-gray-100 sticky top-0 z-50"></header>
+
+    <main role="main" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8">
+
+        <div class="mb-8">
+            <h1 class="text-2xl font-bold text-gray-900" id="welcome-msg"></h1>
+            <p class="text-sm text-gray-400 mt-1" id="welcome-sub"></p>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8" id="stats-grid"></div>
+
+        <div class="flex gap-1 border-b border-gray-100 mb-6" id="tabs"></div>
+
+        <div id="tab-content"></div>
+    </main>
+
+    <footer id="footer" role="contentinfo" class="bg-gray-900"></footer>
+
+    <script type="module">
+        import { initCommon } from '../js/common.js';
+        import { getPerfil, actualizarPerfil, getServicios, crearServicio, getChats, getCalificacionesExperto } from '../js/api.js';
+        import { toast, avatar, estrellas, formatoPrecio, loader, modal, badgeDisponibilidad, cardServicio, fechaRelativa } from '../js/ui.js';
+        import { requiereAuth, getUsuario, guardarSesion, getToken } from '../js/auth.js';
+
+        initCommon();
+        if (!requiereAuth()) throw new Error('redirect');
+
+        const usuario = getUsuario();
+
+        document.getElementById('welcome-msg').textContent = `Hola, ${usuario.nombre.split(' ')[0]}`;
+        document.getElementById('welcome-sub').textContent = 'Tu panel de actividad';
+
+        let perfil = null;
+        let misServicios = [];
+        let misChats = [];
+        let misCalificaciones = { promedio: 0, total: 0, calificaciones: [] };
+
+        async function cargarDatos() {
+            try {
+                perfil = await getPerfil();
+                misChats = await getChats();
+                misServicios = await getServicios({ experto_id: usuario.id });
+                misCalificaciones = await getCalificacionesExperto(usuario.id);
+            } catch (err) {
+                toast('Error al cargar datos.', 'error');
+            }
+            renderStats();
+            renderTabs();
+        }
+
+        function renderStats() {
+            const statsGrid = document.getElementById('stats-grid');
+            statsGrid.innerHTML = `
+                <div class="bg-white rounded-xl border border-gray-100 p-5">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-blue-50 border border-blue-100 rounded-md flex items-center justify-center text-sm font-semibold text-blue-600">M</div>
+                        <div>
+                            <p class="text-2xl font-bold text-gray-900">${misServicios.length}</p>
+                            <p class="text-xs text-gray-400">Mis servicios</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl border border-gray-100 p-5">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-emerald-50 border border-gray-200 rounded-md flex items-center justify-center text-sm font-semibold text-emerald-600">R</div>
+                        <div>
+                            <p class="text-2xl font-bold text-gray-900">${misCalificaciones.promedio}</p>
+                            <p class="text-xs text-gray-400">${misCalificaciones.total} reseñas</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl border border-gray-100 p-5">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-blue-50 border border-blue-100 rounded-md flex items-center justify-center text-sm font-semibold text-blue-600">C</div>
+                        <div>
+                            <p class="text-2xl font-bold text-gray-900">${misChats.length}</p>
+                            <p class="text-xs text-gray-400">Conversaciones</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl border border-gray-100 p-5">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-emerald-50 border border-gray-200 rounded-md flex items-center justify-center text-sm font-semibold text-emerald-600">E</div>
+                        <div>
+                            ${badgeDisponibilidad(perfil?.disponibilidad || 'disponible')}
+                            <p class="text-xs text-gray-400 mt-1">Estado actual</p>
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        let tabActiva = 'servicios';
+        const tabsConfig = [
+            { id: 'servicios', label: 'Mis servicios' },
+            { id: 'reseñas', label: 'Reseñas' },
+            { id: 'chats', label: 'Conversaciones' },
+            { id: 'perfil', label: 'Mi perfil' },
+        ];
+
+        function renderTabs() {
+            const tabsEl = document.getElementById('tabs');
+            tabsEl.innerHTML = tabsConfig.map(t => `
+                <button class="tab-btn px-4 py-3 text-sm font-medium border-b-2 ${t.id === tabActiva ? 'text-blue-600 border-blue-600' : 'text-gray-400 border-transparent hover:text-gray-600'}" data-tab="${t.id}">
+                    ${t.label}
+                </button>
+            `).join('');
+
+            tabsEl.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    tabActiva = btn.dataset.tab;
+                    renderTabs();
+                });
+            });
+
+            renderTabContent();
+        }
+
+        function renderTabContent() {
+            const content = document.getElementById('tab-content');
+            switch (tabActiva) {
+                case 'servicios': renderMisServicios(content); break;
+                case 'reseñas': renderResenas(content); break;
+                case 'chats': renderChats(content); break;
+                case 'perfil': renderPerfil(content); break;
+            }
+        }
+
+        function renderMisServicios(el) {
+            el.innerHTML = `
+                <div class="flex items-center justify-between mb-5">
+                    <p class="text-sm text-gray-400">${misServicios.length} servicio${misServicios.length !== 1 ? 's' : ''} publicado${misServicios.length !== 1 ? 's' : ''}</p>
+                    <button id="btn-publicar" class="btn-gold text-sm font-medium px-4 py-2 rounded-xl">Publicar servicio</button>
+                </div>
+                ${misServicios.length
+                    ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">${misServicios.map(s => cardServicio(s)).join('')}</div>`
+                    : `<div class="text-center py-16 bg-white rounded-xl border border-gray-100">
+                        <p class="text-gray-400">No has publicado servicios aún.</p>
+                    </div>`
+                }`;
+
+            document.getElementById('btn-publicar').addEventListener('click', abrirFormPublicar);
+        }
+
+        function abrirFormPublicar() {
+            const categorias = ['Tecnología', 'Hogar', 'Diseño', 'Fotografía', 'Marketing', 'Belleza', 'Educación'];
+            const contenido = `
+                <form id="form-servicio" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Título</label>
+                        <input type="text" name="titulo" required placeholder="Ej: Reparación de laptops" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
+                        <textarea name="descripcion" required rows="3" placeholder="Describe tu servicio..." class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm resize-none"></textarea>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Categoría</label>
+                            <select name="categoria" required class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white">
+                                ${categorias.map(c => `<option value="${c}">${c}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Precio base (RD$)</label>
+                            <input type="number" name="precio_base" required min="0" placeholder="1500" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Fotos del servicio</label>
+                        <input type="file" name="multimedia" multiple accept="image/jpeg,image/png,image/gif,image/webp" class="w-full text-sm text-gray-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-600 hover:file:bg-blue-100">
+                        <p class="text-xs text-gray-400 mt-1">Máximo 8 imágenes (JPG, PNG, GIF, WebP). 5MB por archivo.</p>
+                    </div>
+                </form>`;
+
+            const m = modal('Publicar servicio', contenido, {
+                footer: `<button id="btn-guardar-serv" class="btn-gold font-semibold px-5 py-2.5 rounded-xl text-sm">Publicar</button>`
+            });
+
+            m.overlay.querySelector('#btn-guardar-serv').addEventListener('click', async () => {
+                const form = m.overlay.querySelector('#form-servicio');
+                const fd = new FormData(form);
+
+                if (!fd.get('titulo') || !fd.get('descripcion') || !fd.get('precio_base')) {
+                    toast('Completa todos los campos.', 'warning');
+                    return;
+                }
+
+                try {
+                    await crearServicio(fd);
+                    toast('Servicio publicado.', 'success');
+                    m.cerrar();
+                    misServicios = await getServicios({ experto_id: usuario.id });
+                    renderStats();
+                    renderTabContent();
+                } catch (err) {
+                    toast(err.error || 'Error al publicar.', 'error');
+                }
+            });
+        }
+
+        function renderResenas(el) {
+            if (!misCalificaciones.calificaciones.length) {
+                el.innerHTML = `
+                    <div class="text-center py-16 bg-white rounded-xl border border-gray-100">
+                        <p class="text-gray-400">Aún no tienes reseñas.</p>
+                    </div>`;
+                return;
+            }
+
+            el.innerHTML = `
+                <div class="bg-white rounded-xl border border-gray-100 p-6 mb-5">
+                    <div class="flex items-center gap-4">
+                        <div class="text-center">
+                            <p class="text-4xl font-bold text-gray-900">${misCalificaciones.promedio}</p>
+                            <div class="flex items-center gap-0.5 mt-1">${estrellas(misCalificaciones.promedio)}</div>
+                            <p class="text-xs text-gray-400 mt-1">${misCalificaciones.total} reseñas</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="space-y-3">
+                    ${misCalificaciones.calificaciones.map(c => `
+                        <div class="bg-white rounded-xl border border-gray-100 p-4">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center gap-2">
+                                    ${avatar(c.cliente_nombre, '', 'w-8 h-8')}
+                                    <div>
+                                        <span class="text-sm font-medium text-gray-900">${c.cliente_nombre}</span>
+                                        <span class="text-xs text-gray-400 ml-2">${c.servicio || ''}</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-0.5 text-xs">${estrellas(c.puntuacion)}</div>
+                            </div>
+                            ${c.comentario ? `<p class="text-sm text-gray-500 ml-10">${c.comentario}</p>` : ''}
+                            <p class="text-[11px] text-gray-300 ml-10 mt-1">${fechaRelativa(c.fecha_creacion)}</p>
+                        </div>
+                    `).join('')}
+                </div>`;
+        }
+
+        function renderChats(el) {
+            if (!misChats.length) {
+                el.innerHTML = `
+                    <div class="text-center py-16 bg-white rounded-xl border border-gray-100">
+                        <p class="text-gray-400">No tienes conversaciones.</p>
+                    </div>`;
+                return;
+            }
+
+            el.innerHTML = `
+                <div class="space-y-2">
+                    ${misChats.map(c => `
+                        <a href="./chat.html?chat=${c.id}" class="flex items-center gap-3 bg-white rounded-xl border border-gray-100 p-4 hover:border-blue-200">
+                            ${avatar(c.nombre_contacto, c.foto_perfil, 'w-10 h-10')}
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-sm font-medium text-gray-900">${c.nombre_contacto}</span>
+                                    <span class="text-[11px] text-gray-300">${fechaRelativa(c.fecha_actualizacion)}</span>
+                                </div>
+                                <p class="text-xs text-gray-400 truncate">${c.ultimo_mensaje || ''}</p>
+                                <p class="text-[11px] text-blue-500">${c.servicio_titulo}</p>
+                            </div>
+                        </a>
+                    `).join('')}
+                </div>`;
+        }
+
+        function renderPerfil(el) {
+            if (!perfil) { el.innerHTML = loader(); return; }
+            el.innerHTML = `
+                <div class="bg-white rounded-2xl border border-gray-100 p-6 max-w-lg">
+                    <div class="flex items-center gap-4 mb-6">
+                        ${avatar(perfil.nombre, perfil.foto_perfil, 'w-16 h-16 text-xl')}
+                        <div>
+                            <h3 class="text-lg font-bold text-gray-900">${perfil.nombre}</h3>
+                            <p class="text-sm text-gray-400">${perfil.email}</p>
+                        </div>
+                    </div>
+
+                    <form id="form-perfil" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
+                            <input type="text" name="nombre" value="${perfil.nombre}" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
+                            <input type="tel" name="telefono" value="${perfil.telefono || ''}" placeholder="809-000-0000" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Zona</label>
+                            <input type="text" name="zona" value="${perfil.zona || ''}" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Disponibilidad</label>
+                            <select name="disponibilidad" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white">
+                                <option value="disponible" ${perfil.disponibilidad === 'disponible' ? 'selected' : ''}>Disponible</option>
+                                <option value="ocupado" ${perfil.disponibilidad === 'ocupado' ? 'selected' : ''}>Ocupado</option>
+                                <option value="inactivo" ${perfil.disponibilidad === 'inactivo' ? 'selected' : ''}>Inactivo</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Nueva contraseña <span class="text-gray-300">(dejar vacío para no cambiar)</span></label>
+                            <input type="password" name="password" placeholder="Nueva contraseña" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm">
+                        </div>
+                        <button type="submit" class="btn-green font-semibold px-5 py-2.5 rounded-xl text-sm">
+                            Guardar cambios
+                        </button>
+                    </form>
+                </div>`;
+
+            document.getElementById('form-perfil').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const fd = new FormData(e.target);
+                const datos = {};
+                if (fd.get('nombre') && fd.get('nombre') !== perfil.nombre) datos.nombre = fd.get('nombre');
+                if (fd.get('telefono') !== (perfil.telefono || '')) datos.telefono = fd.get('telefono');
+                if (fd.get('zona') !== (perfil.zona || '')) datos.zona = fd.get('zona');
+                if (fd.get('disponibilidad')) datos.disponibilidad = fd.get('disponibilidad');
+                if (fd.get('password')) datos.password = fd.get('password');
+
+                if (!Object.keys(datos).length) {
+                    toast('No hay cambios.', 'info');
+                    return;
+                }
+                try {
+                    const res = await actualizarPerfil(datos);
+
+                    guardarSesion(getToken(), res.usuario);
+                    perfil = res.usuario;
+                    toast('Perfil actualizado.', 'success');
+                    renderStats();
+                    renderPerfil(document.getElementById('tab-content'));
+                    initCommon();
+                } catch (err) {
+                    toast(err.error || 'Error al actualizar.', 'error');
+                }
+            });
+        }
+
+        await cargarDatos();
+    </script>
+</body>
+</html>

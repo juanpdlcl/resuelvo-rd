@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registrarse - Resuelvo RD</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="../css/app.css">
+</head>
+<body class="min-h-screen flex flex-col">
+    <header id="navbar" role="banner" class="bg-white/80 backdrop-blur-md border-b border-gray-100 sticky top-0 z-50"></header>
+
+    <main role="main" class="flex-1 flex items-center justify-center py-12 px-4">
+        <div class="w-full max-w-md">
+            <div class="text-center mb-8">
+                <h1 class="text-2xl font-bold text-gray-900">Crear cuenta</h1>
+                <p class="text-sm text-gray-400 mt-1">Únete a Resuelvo RD</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-7">
+                <form id="registro-form" class="space-y-5">
+
+                    <div class="bg-blue-50 border border-blue-100 rounded-xl p-3">
+                        <p class="text-xs text-blue-700"><i class="fa-solid fa-circle-info mr-1"></i> Con tu cuenta puedes buscar servicios y también ofrecer los tuyos.</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Nombre completo</label>
+                        <input type="text" id="nombre" required placeholder="Juan Perez"
+                            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Correo electrónico</label>
+                        <input type="email" id="email" required placeholder="tu@correo.com"
+                            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Contraseña</label>
+                        <input type="password" id="password" required minlength="4" placeholder="Mínimo 4 caracteres"
+                            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Teléfono <span class="text-gray-300">(opcional)</span></label>
+                        <input type="tel" id="telefono" placeholder="809-000-0000"
+                            class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Zona <span class="text-gray-300">(opcional)</span></label>
+                        <select id="zona" class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 bg-white">
+                            <option value="">Seleccionar zona</option>
+                            <option>Distrito Nacional</option>
+                            <option>Santo Domingo Este</option>
+                            <option>Santo Domingo Norte</option>
+                            <option>Santo Domingo Oeste</option>
+                            <option>Santiago</option>
+                            <option>La Romana</option>
+                            <option>San Cristóbal</option>
+                            <option>La Vega</option>
+                            <option>Puerto Plata</option>
+                            <option>Otra</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" id="registro-btn"
+                        class="w-full btn-green font-semibold py-2.5 rounded-xl text-sm">
+                        Crear cuenta
+                    </button>
+                </form>
+
+                <div class="text-center mt-5">
+                    <p class="text-sm text-gray-400">
+                        ¿Ya tienes cuenta? <a href="./login.html" class="text-blue-600 font-medium hover:underline">Inicia sesión</a>
+                    </p>
+                </div>
+            </div>
+
+            <div class="mt-5 bg-amber-50 border border-amber-100 rounded-xl p-4">
+                <p class="text-xs font-semibold text-amber-700 mb-2"><i class="fa-solid fa-circle-info mr-1"></i> Usuarios de prueba (password: 123456)</p>
+                <div class="grid grid-cols-2 gap-1.5" id="demo-users">
+                    <button class="demo-login-btn text-left text-xs bg-white border border-amber-100 rounded-lg px-3 py-2 hover:bg-amber-50" data-email="ana@resuelvord.com" data-pass="123456">
+                        <span class="font-medium text-gray-700 block">Ana Pérez</span><span class="text-gray-400">ana@resuelvord.com</span>
+                    </button>
+                    <button class="demo-login-btn text-left text-xs bg-white border border-amber-100 rounded-lg px-3 py-2 hover:bg-amber-50" data-email="carlos@resuelvord.com" data-pass="123456">
+                        <span class="font-medium text-gray-700 block">Carlos Mendoza</span><span class="text-gray-400">carlos@resuelvord.com</span>
+                    </button>
+                    <button class="demo-login-btn text-left text-xs bg-white border border-amber-100 rounded-lg px-3 py-2 hover:bg-amber-50" data-email="maria@resuelvord.com" data-pass="123456">
+                        <span class="font-medium text-gray-700 block">María Santos</span><span class="text-gray-400">maria@resuelvord.com</span>
+                    </button>
+                    <button class="demo-login-btn text-left text-xs bg-white border border-amber-100 rounded-lg px-3 py-2 hover:bg-amber-50" data-email="roberto@resuelvord.com" data-pass="123456">
+                        <span class="font-medium text-gray-700 block">Roberto Díaz</span><span class="text-gray-400">roberto@resuelvord.com</span>
+                    </button>
+                    <button class="demo-login-btn text-left text-xs bg-white border border-amber-100 rounded-lg px-3 py-2 hover:bg-amber-50" data-email="luis@resuelvord.com" data-pass="123456">
+                        <span class="font-medium text-gray-700 block">Luis Fernández</span><span class="text-gray-400">luis@resuelvord.com</span>
+                    </button>
+                    <button class="demo-login-btn text-left text-xs bg-white border border-amber-100 rounded-lg px-3 py-2 hover:bg-amber-50" data-email="carmen@resuelvord.com" data-pass="123456">
+                        <span class="font-medium text-gray-700 block">Carmen Vega</span><span class="text-gray-400">carmen@resuelvord.com</span>
+                    </button>
+                </div>
+                <p class="text-[11px] text-amber-600 mt-2">Haz clic para iniciar sesión directamente con una cuenta existente.</p>
+            </div>
+        </div>
+    </main>
+
+    <footer id="footer" role="contentinfo" class="bg-gray-900"></footer>
+
+    <script type="module">
+        import { initCommon } from '../js/common.js';
+        import { registro, login } from '../js/api.js';
+        import { guardarSesion, estaLogueado } from '../js/auth.js';
+        import { toast } from '../js/ui.js';
+
+        initCommon();
+
+        if (estaLogueado()) window.location.href = './dashboard.html';
+
+        document.querySelectorAll('.demo-login-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                btn.textContent = 'Ingresando...';
+                try {
+                    const res = await login(btn.dataset.email, btn.dataset.pass);
+                    guardarSesion(res.token, res.usuario);
+                    toast('Bienvenido, ' + res.usuario.nombre.split(' ')[0], 'success');
+                    setTimeout(() => window.location.href = './dashboard.html', 500);
+                } catch (err) {
+                    toast(err.error || 'Error al iniciar sesión.', 'error');
+                }
+            });
+        });
+
+        document.getElementById('registro-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('registro-btn');
+            const rol = 'cliente';
+
+            const datos = {
+                nombre: document.getElementById('nombre').value.trim(),
+                email: document.getElementById('email').value.trim(),
+                password: document.getElementById('password').value,
+                rol,
+                telefono: document.getElementById('telefono').value.trim() || undefined,
+                zona: document.getElementById('zona').value || undefined,
+            };
+
+            btn.disabled = true;
+            btn.textContent = 'Creando cuenta...';
+
+            try {
+                const res = await registro(datos);
+                guardarSesion(res.token, res.usuario);
+                toast('Cuenta creada. Bienvenido!', 'success');
+                setTimeout(() => window.location.href = './dashboard.html', 500);
+            } catch (err) {
+                toast(err.error || 'Error al crear cuenta.', 'error');
+                btn.disabled = false;
+                btn.textContent = 'Crear cuenta';
+            }
+        });
+    </script>
+</body>
+</html>

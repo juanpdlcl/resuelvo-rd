@@ -1,0 +1,5 @@
+node_modules/
+.env
+database/resuelvo.db
+public/uploads/services/
+npm-debug.log*

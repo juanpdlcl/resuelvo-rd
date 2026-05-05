@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resuelvo RD - Servicios profesionales en tu zona</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="./css/app.css">
+</head>
+<body class="min-h-screen flex flex-col">
+    <header id="navbar" role="banner" class="bg-white/80 backdrop-blur-md border-b border-gray-100 sticky top-0 z-50"></header>
+
+    <main role="main" class="flex-1">
+        <section class="hero-gradient hero-home">
+            <div class="hero-home-art" aria-hidden="true"></div>
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 hero-home-shell">
+                <div class="hero-home-copy">
+                    <span class="hero-home-badge inline-flex items-center gap-2 text-xs font-semibold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-full mb-6">
+                        <i class="fa-solid fa-location-dot"></i> República Dominicana
+                    </span>
+                    <h1 class="hero-home-title text-4xl sm:text-5xl font-extrabold text-gray-900 leading-tight mb-5">
+                        Encuentra al experto<br>
+                        <span class="text-blue-600">que necesitas</span>
+                    </h1>
+                    <p class="hero-home-text text-lg text-gray-500 mb-8 leading-relaxed">
+                        Conectamos profesionales verificados con personas que necesitan sus servicios. Tecnología, hogar, diseño y más.
+                    </p>
+                    <div class="hero-home-actions flex flex-col sm:flex-row gap-3">
+                        <a href="./pages/servicios.html" class="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3 rounded-xl">
+                            <i class="fa-solid fa-magnifying-glass text-sm"></i> Explorar servicios
+                        </a>
+                        <a href="./pages/registro.html" class="inline-flex items-center justify-center gap-2 btn-gold font-semibold px-6 py-3 rounded-xl">
+                            Ofrecer mis servicios <i class="fa-solid fa-arrow-right text-sm"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="py-12 sm:py-16">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6">
+                <div class="flex items-center justify-between mb-8">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-900">Servicios destacados</h2>
+                        <p class="text-sm text-gray-400 mt-1">Los mejor calificados por nuestros usuarios</p>
+                    </div>
+                    <a href="./pages/servicios.html" class="text-sm font-medium text-blue-600 hover:text-blue-700">
+                        Ver todos <i class="fa-solid fa-arrow-right text-xs ml-1"></i>
+                    </a>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" id="servicios-grid"></div>
+            </div>
+        </section>
+
+        <section class="pb-14 sm:pb-16">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6">
+                <div class="what-we-do-card">
+                    <div class="what-we-do-mark">
+                        <img src="./assets/logo.png" alt="Resuelvo RD" class="w-12 h-12 rounded-2xl object-contain"
+                             onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Crect width=%2240%22 height=%2240%22 rx=%2212%22 fill=%22midnightblue%22/%3E%3Ctext x=%2220%22 y=%2228%22 text-anchor=%22middle%22 font-family=%22system-ui%22 font-weight=%22800%22 font-size=%2224%22 fill=%22white%22%3ER%3C/text%3E%3C/svg%3E'">
+                    </div>
+                    <div class="what-we-do-copy">
+                        <p class="what-we-do-kicker">Lo que hacemos</p>
+                        <h2 class="what-we-do-title">Te ayudamos a descubrir servicios y conectar con expertos reales.</h2>
+                        <p class="what-we-do-text">Aquí puedes ver opciones destacadas y encontrar más rápido lo que necesitas.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer id="footer" role="contentinfo" class="bg-gray-900"></footer>
+
+    <script type="module">
+        import { initCommon } from './js/common.js';
+        import { getServicios } from './js/api.js';
+        import { cardServicio, loader } from './js/ui.js';
+
+        initCommon();
+
+        const servGrid = document.getElementById('servicios-grid');
+        servGrid.innerHTML = loader();
+
+        try {
+            const servicios = await getServicios();
+            const destacados = servicios.slice(0, 6);
+            servGrid.innerHTML = destacados.map((s) => cardServicio(s)).join('');
+
+            servGrid.querySelectorAll('.card-servicio').forEach((card) => {
+                card.addEventListener('click', () => {
+                    window.location.href = `./pages/servicios.html?id=${card.dataset.id}`;
+                });
+            });
+        } catch (err) {
+            servGrid.innerHTML = '<p class="text-sm text-gray-400 col-span-full text-center py-8">No se pudieron cargar los servicios.</p>';
+        }
+    </script>
+</body>
+</html>
